@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F5F1E8">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>幸運轉盤</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,6 +24,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1
 h1{font:700 22px/1.4 var(--serif);letter-spacing:.14em;margin:20px 0 14px}
 .rule{width:28px;height:2px;background:var(--red);margin:0 auto 34px}
 .box{position:relative;width:min(88vw,380px);height:min(88vw,380px);margin:0 auto;cursor:pointer}
+.clip{position:absolute;inset:0;border-radius:50%;overflow:hidden}
 .rotor{position:absolute;inset:0;transition:transform 5s cubic-bezier(.12,.6,.1,1)}
 .rotor svg{display:block;width:100%;height:100%}
 #wheel text{font-family:var(--sans);font-weight:500}
@@ -39,15 +43,16 @@ font:500 16px var(--sans);letter-spacing:.2em;cursor:pointer;touch-action:manipu
 .notes ol{margin:0;padding-left:1.5em;font-size:13px;line-height:1.9;color:var(--muted)}
 .modal{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(43,43,43,.55)}
 .modal[hidden]{display:none}
-.card{width:min(100%,360px);max-height:88vh;overflow:auto;background:#FBF8F0;border-top:3px solid var(--red);padding:30px 24px 24px;text-align:center;animation:in .3s ease}
-@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.card{width:min(100%,360px);max-height:88vh;overflow:auto;background:#FBF8F0;border-top:3px solid var(--red);padding:30px 24px 24px;text-align:center;animation:in .5s cubic-bezier(.2,.8,.3,1)}
+@keyframes in{0%{opacity:0;transform:translateY(16px) scale(.9)}60%{opacity:1;transform:translateY(-3px) scale(1.02)}100%{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;letter-spacing:.3em}to{opacity:1;letter-spacing:.06em}}
 .m-label{font-size:12px;letter-spacing:.3em;color:var(--muted);margin:0}
-.m-prize{font:700 28px/1.4 var(--serif);color:var(--red);margin:6px 0 18px;letter-spacing:.06em;word-break:break-word}
+.m-prize{font:700 28px/1.4 var(--serif);color:var(--red);margin:6px 0 18px;letter-spacing:.06em;word-break:break-word;animation:rise .9s .15s both}
 .m-h{font:600 13px var(--serif);letter-spacing:.2em;margin:0 0 6px;padding-top:16px;border-top:1px solid var(--line)}
 .m-desc{margin:0 0 16px;font-size:15px;white-space:pre-line;text-align:left}
 .m-meta{margin:0 0 22px;font-size:12px;color:var(--muted);text-align:left;line-height:1.9}
 .m-close{width:100%;padding:12px 0;border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);font:500 15px var(--sans);letter-spacing:.3em;cursor:pointer}
-@media(prefers-reduced-motion:reduce){.card{animation:none}}
+@media(prefers-reduced-motion:reduce){.card,.m-prize{animation:none}}
 </style>
 </head>
 <body>
@@ -61,7 +66,7 @@ font:500 16px var(--sans);letter-spacing:.2em;cursor:pointer;touch-action:manipu
   <section>
     <div class="box" id="box">
       <div class="pointer"></div>
-      <div class="rotor" id="rotor"><svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="抽獎轉盤"></svg></div>
+      <div class="clip"><div class="rotor" id="rotor"><svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="抽獎轉盤"></svg></div></div>
       <button class="hub" id="hub" type="button" aria-label="開始抽獎">抽</button>
     </div>
     <p id="status" aria-live="polite">載入中…</p>
@@ -90,6 +95,7 @@ font:500 16px var(--sans);letter-spacing:.2em;cursor:pointer;touch-action:manipu
 const PRIZE_CSV    = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSP9FM9nA06OiYgwWF4mXzoUaWfXYBNIKi3SwwnXUR5XZW8C1tU4OwD7vJ7Y6KGYjgPv1r-Sxx4EAX4/pub?gid=1203969060&single=true&output=csv';
 const SETTINGS_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSP9FM9nA06OiYgwWF4mXzoUaWfXYBNIKi3SwwnXUR5XZW8C1tU4OwD7vJ7Y6KGYjgPv1r-Sxx4EAX4/pub?gid=175790370&single=true&output=csv';
 const DEFAULT_LOGO = 'logo.png';
+const NO_WIN = /謝謝|銘謝|沒中|未中|再接再厲|下次/;   // 獎項名稱含這些字時，不放彩帶
 /* ======================================================================== */
 
 const $ = id => document.getElementById(id);
@@ -211,6 +217,38 @@ function spin(){
 }
 function setBusy(b){ $('go').disabled = b; $('hub').disabled = b; }
 
+/* 彩帶：從畫面左右下方噴出 */
+function confetti(){
+  const W = innerWidth, H = innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2), k = Math.min(W, H) / 420;
+  const cv = document.createElement('canvas');
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none;z-index:30`;
+  document.body.appendChild(cv);
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  const colors = ['#E60012', '#F3A6A0', '#D8B35A', '#FBF8F0', '#8A9A5B', '#C9C0AE'], ps = [], R = Math.random;
+  const shoot = (side, n, delay) => { for(let j = 0; j < n; j++){
+    const ang = (side < 0 ? -62 : -118) * Math.PI / 180 + (R() - .5) * .75, sp = (17 + R() * 13) * k;
+    ps.push({x:side < 0 ? 0 : W, y:H * .92, vx:Math.cos(ang) * sp, vy:Math.sin(ang) * sp, w:(8 + R() * 8) * k, h:(4 + R() * 3) * k,
+      rot:R() * 6.3, vr:(R() - .5) * .4, fl:R() * 6.3, vf:.1 + R() * .2, c:colors[(R() * colors.length) | 0], dot:R() < .25, delay});
+  } };
+  shoot(-1, 70, 0); shoot(1, 70, 0); shoot(-1, 45, 320); shoot(1, 45, 320);
+  const T = 4300; let last = performance.now(); const t0 = last;
+  (function frame(now){
+    const dt = Math.min((now - last) / 16.67, 3), t = now - t0; last = now;
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalAlpha = Math.min(1, (T - t) / 900);
+    const drag = Math.pow(.985, dt);
+    for(const p of ps){
+      if(t < p.delay) continue;
+      p.vx *= drag; p.vy = p.vy * drag + .5 * k * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.fl += p.vf * dt;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.fl)); ctx.fillStyle = p.c;
+      if(p.dot){ ctx.beginPath(); ctx.arc(0, 0, p.h * .7, 0, 6.3); ctx.fill(); } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if(t < T) requestAnimationFrame(frame); else cv.remove();
+  })(last);
+}
+
 /* 獎項視窗 */
 const pad = x => String(x).padStart(2, '0');
 function showResult(p){
@@ -222,6 +260,7 @@ function showResult(p){
   const m = $('mMeta'); m.textContent = '';
   meta.forEach((t, k) => { if(k) m.appendChild(document.createElement('br')); m.appendChild(document.createTextNode(t)); });
   lastFocus = document.activeElement;
+  if(!NO_WIN.test(p.name) && !reduce) confetti();
   $('modal').hidden = false; $('mClose').focus();
   if(navigator.vibrate) try{ navigator.vibrate(60); }catch(e){}
 }
