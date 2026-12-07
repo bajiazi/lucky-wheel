@@ -105,7 +105,7 @@ const NO_WIN = /謝謝|銘謝|沒中|未中|再接再厲|下次/;   // 獎項名
 const $ = id => document.getElementById(id);
 const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
 const DUR = reduce ? 1200 : 5000;
-let prizes = [], rot = 0, spinning = false, ready = false, lastFocus = null;
+let prizes = [], slots = [], rot = 0, spinning = false, ready = false, lastFocus = null;
 
 /* 讀取與解析 CSV（支援引號、逗號、換行） */
 function parseCSV(t){
@@ -154,6 +154,14 @@ function pick(){
   return last;
 }
 
+/* 轉盤格子：獎項可在「轉盤格數」欄設定佔幾格（空白＝1 格），重複的格子會平均分散排列。
+   機率仍以各獎項的「機率權重」為準，與格數無關 */
+function buildSlots(){
+  const P = prizes.length, arr = [];
+  prizes.forEach((p, k) => { for(let j = 0; j < p.n; j++) arr.push({pos:(j + (k + .5) / P) / p.n, k}); });
+  return arr.sort((a, b) => a.pos - b.pos).map(o => o.k);
+}
+
 /* 畫轉盤（SVG） */
 const NS = 'http://www.w3.org/2000/svg';
 function el(name, attrs, parent){
@@ -177,7 +185,7 @@ function fitLabel(s, fs, L){
   return [best, Math.min(fs, L / Math.max(units(best[0]), units(best[1])))];
 }
 function drawWheel(){
-  const svg = $('wheel'), n = prizes.length, R = 188;
+  const list = slots.map(i => prizes[i]), svg = $('wheel'), n = list.length, R = 188;
   svg.textContent = '';
   const cols = ['#FBF8F0', '#EFE6D3', '#F3DAD4'];
   if(!n) el('circle', {cx:200, cy:200, r:R, fill:cols[1]}, svg);
@@ -185,7 +193,7 @@ function drawWheel(){
   else {
     const seg = 360 / n, base = n <= 6 ? 20 : n <= 8 ? 18 : n <= 10 ? 16 : 14;
     let prev = -1;
-    prizes.forEach((p, i) => {
+    list.forEach((p, i) => {
       let c = i % 3;
       if(i === n - 1) c = [1, 2].find(x => x !== prev);   // 最後一格避免與第一格同色
       prev = c;
@@ -206,9 +214,10 @@ function drawWheel(){
 /* 抽獎 */
 function spin(){
   if(spinning || !ready) return;
-  const i = pick(); if(i < 0) return;
+  const pi = pick(); if(pi < 0) return;
+  const mine = slots.map((q, k) => q === pi ? k : -1).filter(k => k >= 0), i = mine[Math.floor(rnd() * mine.length)];
   spinning = true; setBusy(true); $('status').textContent = '抽獎中…';
-  const n = prizes.length, seg = 360 / n, jitter = (rnd() - .5) * seg * .7;
+  const n = slots.length, seg = 360 / n, jitter = (rnd() - .5) * seg * .7;
   const cur = ((rot % 360) + 360) % 360;
   const target = (((90 - (i + .5) * seg - jitter) % 360) + 360) % 360;   // 90 = 箭頭在右側（3 點鐘方向）
   rot += 360 * (5 + Math.floor(rnd() * 2)) + (((target - cur) % 360) + 360) % 360;
@@ -216,7 +225,7 @@ function spin(){
   rotor.style.transitionDuration = DUR + 'ms';
   rotor.style.transform = `rotate(${rot}deg)`;
   let done = false;
-  const finish = () => { if(done) return; done = true; spinning = false; setBusy(false); $('status').textContent = ''; showResult(prizes[i]); };
+  const finish = () => { if(done) return; done = true; spinning = false; setBusy(false); $('status').textContent = ''; showResult(prizes[pi]); };
   rotor.addEventListener('transitionend', function h(e){ if(e.target === rotor){ rotor.removeEventListener('transitionend', h); finish(); } });
   setTimeout(finish, DUR + 400);
 }
@@ -298,7 +307,8 @@ async function load(){
   try{
     const [pr, st] = await Promise.all([getCSV(PRIZE_CSV), getCSV(SETTINGS_CSV)]);
     prizes = toObjects(pr).filter(r => r['獎項名稱'] && /^(是|y|yes|true|1|啟用)$/i.test(r['是否啟用'] || ''))
-      .map(r => ({name:r['獎項名稱'], w:Math.max(0, parseFloat(r['機率權重']) || 0), desc:r['使用說明'], exp:r['使用期限']}));
+      .map(r => ({name:r['獎項名稱'], w:Math.max(0, parseFloat(r['機率權重']) || 0), desc:r['使用說明'], exp:r['使用期限'], n:Math.min(8, Math.max(1, Math.floor(parseFloat(r['轉盤格數'])) || 1))}));
+    slots = buildSlots();
     const S = {}, notes = [];
     toObjects(st).forEach(r => {
       const k = r['項目'], v = r['內容'];
@@ -318,7 +328,7 @@ async function load(){
     notes.forEach(t => { const li = document.createElement('li'); addRich(li, t); ol.appendChild(li); });
     $('notesBox').hidden = !notes.length;
     drawWheel();
-    if(prizes.length < 2 || !prizes.some(p => p.w > 0)){
+    if(slots.length < 2 || !prizes.some(p => p.w > 0)){
       $('status').textContent = '目前沒有可抽的獎項，請洽店員。';
       return;
     }
