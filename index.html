@@ -22,23 +22,25 @@ body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1
 @media(min-width:600px){body{background:#E9E3D4}.wrap{background:var(--bg);border-left:1px solid var(--line);border-right:1px solid var(--line)}}
 #logo{display:block;margin:0 auto;width:min(60%,230px);height:auto}
 h1{font:700 22px/1.4 var(--serif);letter-spacing:.14em;margin:20px 0 14px}
-.rule{width:28px;height:2px;background:var(--red);margin:0 auto 34px}
+.rule{width:28px;height:2px;background:var(--red);margin:0 auto 22px}
 .box{position:relative;width:min(88vw,380px);height:min(88vw,380px);margin:0 auto;cursor:pointer}
 .clip{position:absolute;inset:0;border-radius:50%;overflow:hidden}
 .rotor{position:absolute;inset:0;transition:transform 5s cubic-bezier(.12,.6,.1,1)}
 .rotor svg{display:block;width:100%;height:100%}
 #wheel text{font-family:var(--sans);font-weight:500}
-.pointer{position:absolute;top:-12px;left:50%;transform:translateX(-50%);z-index:3;width:0;height:0;
-border-left:12px solid transparent;border-right:12px solid transparent;border-top:24px solid var(--red)}
+.pointer{position:absolute;top:50%;right:-14px;transform:translateY(-50%);z-index:3;width:0;height:0;
+border-top:13px solid transparent;border-bottom:13px solid transparent;border-right:26px solid var(--red)}
 .hub{position:absolute;top:50%;left:50%;width:22%;height:22%;transform:translate(-50%,-50%);z-index:2;
 border-radius:50%;border:3px solid var(--bg);background:var(--red);color:#fff;font:700 clamp(16px,5vw,22px) var(--serif);
 letter-spacing:0;padding:0;cursor:pointer;touch-action:manipulation}
 #status{min-height:24px;margin:22px 0 10px;font-size:13px;color:var(--muted);letter-spacing:.08em}
+.hub.img{background:#FBF8F0;border-color:var(--red)}
+.hub img{display:block;width:100%;height:100%;object-fit:contain;padding:14%;border-radius:50%}
 .go{display:block;width:min(88vw,300px);margin:0 auto;padding:14px 0;border:0;border-radius:2px;background:var(--red);color:#fff;
 font:500 16px var(--sans);letter-spacing:.2em;cursor:pointer;touch-action:manipulation}
 .go:active{transform:translateY(1px)}
 .go:disabled,.hub:disabled{opacity:.45;cursor:default}
-.notes{margin:48px auto 0;padding-top:24px;border-top:1px solid var(--line);text-align:left;max-width:380px}
+.notes{margin:0 auto 38px;text-align:left;max-width:380px}
 .notes h2{font:600 14px var(--serif);letter-spacing:.2em;margin:0 0 10px;text-align:center}
 .notes ol{margin:0;padding-left:1.5em;font-size:13px;line-height:1.9;color:var(--muted)}
 .modal{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(43,43,43,.55)}
@@ -63,20 +65,21 @@ font:500 16px var(--sans);letter-spacing:.2em;cursor:pointer;touch-action:manipu
     <div class="rule"></div>
   </header>
 
+  <section class="notes" id="notesBox" hidden>
+    <h2>注意事項</h2>
+    <ol id="notes"></ol>
+  </section>
+
   <section>
     <div class="box" id="box">
       <div class="pointer"></div>
       <div class="clip"><div class="rotor" id="rotor"><svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="抽獎轉盤"></svg></div></div>
-      <button class="hub" id="hub" type="button" aria-label="開始抽獎">抽</button>
+      <button class="hub img" id="hub" type="button" aria-label="開始抽獎"><img id="hubImg" src="favicon.png" alt=""><span id="hubTxt" hidden>抽</span></button>
     </div>
     <p id="status" aria-live="polite">載入中…</p>
     <button class="go" id="go" type="button" disabled>點擊轉盤　開始抽獎</button>
   </section>
 
-  <section class="notes" id="notesBox" hidden>
-    <h2>注意事項</h2>
-    <ol id="notes"></ol>
-  </section>
 </main>
 
 <div class="modal" id="modal" hidden>
@@ -95,6 +98,7 @@ font:500 16px var(--sans);letter-spacing:.2em;cursor:pointer;touch-action:manipu
 const PRIZE_CSV    = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSP9FM9nA06OiYgwWF4mXzoUaWfXYBNIKi3SwwnXUR5XZW8C1tU4OwD7vJ7Y6KGYjgPv1r-Sxx4EAX4/pub?gid=1203969060&single=true&output=csv';
 const SETTINGS_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSP9FM9nA06OiYgwWF4mXzoUaWfXYBNIKi3SwwnXUR5XZW8C1tU4OwD7vJ7Y6KGYjgPv1r-Sxx4EAX4/pub?gid=175790370&single=true&output=csv';
 const DEFAULT_LOGO = 'logo.png';
+const DEFAULT_HUB  = 'favicon.png';   // 轉盤中心圖片（試算表「設定」分頁新增「轉盤中心圖片」一列即可更換）
 const NO_WIN = /謝謝|銘謝|沒中|未中|再接再厲|下次/;   // 獎項名稱含這些字時，不放彩帶
 /* ======================================================================== */
 
@@ -205,13 +209,13 @@ function spin(){
   spinning = true; setBusy(true); $('status').textContent = '抽獎中…';
   const n = prizes.length, seg = 360 / n, jitter = (rnd() - .5) * seg * .7;
   const cur = ((rot % 360) + 360) % 360;
-  const target = (((360 - (i + .5) * seg - jitter) % 360) + 360) % 360;
+  const target = (((90 - (i + .5) * seg - jitter) % 360) + 360) % 360;   // 90 = 箭頭在右側（3 點鐘方向）
   rot += 360 * (5 + Math.floor(rnd() * 2)) + (((target - cur) % 360) + 360) % 360;
   const rotor = $('rotor');
   rotor.style.transitionDuration = DUR + 'ms';
   rotor.style.transform = `rotate(${rot}deg)`;
   let done = false;
-  const finish = () => { if(done) return; done = true; spinning = false; setBusy(false); $('status').textContent = '點擊轉盤即可再抽一次'; showResult(prizes[i]); };
+  const finish = () => { if(done) return; done = true; spinning = false; setBusy(false); $('status').textContent = ''; showResult(prizes[i]); };
   rotor.addEventListener('transitionend', function h(e){ if(e.target === rotor){ rotor.removeEventListener('transitionend', h); finish(); } });
   setTimeout(finish, DUR + 400);
 }
@@ -269,6 +273,9 @@ $('mClose').addEventListener('click', closeModal);
 $('modal').addEventListener('click', e => { if(e.target === $('modal')) closeModal(); });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('modal').hidden) closeModal(); });
 
+/* 圖片網址檢查：空白、範例網址或格式不對時，改用預設圖片 */
+const safe = (v, d) => { v = (v || '').trim(); return (!v || /example\.com/i.test(v) || !/^(https?:\/\/|data:image\/|[\w\-\/.]+$)/i.test(v)) ? d : v; };
+
 /* 載入試算表內容 */
 async function load(){
   ready = false; $('go').disabled = true; $('status').textContent = '載入中…'; $('go').textContent = '點擊轉盤　開始抽獎';
@@ -283,8 +290,11 @@ async function load(){
       if(/^注意事項/.test(k) && v) notes.push(v);
     });
     if(S['頁面標題']){ $('title').textContent = S['頁面標題']; document.title = S['頁面標題']; }
-    let logo = (S['Logo網址'] || '').trim();
-    if(!logo || /example\.com/i.test(logo) || !/^(https?:\/\/|data:image\/|[\w\-\/.]+$)/i.test(logo)) logo = DEFAULT_LOGO;
+    const logo = safe(S['Logo網址'], DEFAULT_LOGO);
+    const hub = $('hub'), hubImg = $('hubImg');
+    hubImg.onerror = () => { hubImg.hidden = true; $('hubTxt').hidden = false; hub.classList.remove('img'); };
+    hubImg.hidden = false; $('hubTxt').hidden = true; hub.classList.add('img');
+    hubImg.src = safe(S['轉盤中心圖片'], DEFAULT_HUB);
     const img = $('logo');
     img.onerror = () => { img.onerror = null; img.src = DEFAULT_LOGO; };
     if(logo !== DEFAULT_LOGO) img.src = logo;
