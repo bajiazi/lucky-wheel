@@ -30,10 +30,10 @@ h1{font:700 22px/1.4 var(--serif);letter-spacing:.14em;margin:20px 0 14px}
 #wheel text{font-family:var(--sans);font-weight:500}
 .pointer{position:absolute;top:50%;right:-14px;transform:translateY(-50%);z-index:3;width:0;height:0;
 border-top:13px solid transparent;border-bottom:13px solid transparent;border-right:26px solid var(--red)}
-.face{position:absolute;top:50%;left:50%;width:28%;height:28%;transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--red);background:#FBF8F0;display:flex;align-items:center;justify-content:center;color:#fff;font:700 clamp(18px,6vw,26px) var(--serif)}
+.face{position:absolute;top:50%;left:50%;width:22%;height:22%;transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--red);background:#FBF8F0;display:flex;align-items:center;justify-content:center;color:#fff;font:700 clamp(16px,5vw,22px) var(--serif)}
 .face:not(.img){background:var(--red);border-color:var(--bg)}
-.face img{display:block;width:100%;height:100%;object-fit:contain;padding:14%;border-radius:50%}
-.hub{position:absolute;top:50%;left:50%;width:28%;height:28%;transform:translate(-50%,-50%);z-index:2;border:0;border-radius:50%;background:transparent;padding:0;cursor:pointer;touch-action:manipulation}
+.face img{display:block;width:100%;height:100%;object-fit:contain;padding:4%}
+.hub{position:absolute;top:50%;left:50%;width:22%;height:22%;transform:translate(-50%,-50%);z-index:2;border:0;border-radius:50%;background:transparent;padding:0;cursor:pointer;touch-action:manipulation}
 #status{min-height:24px;margin:22px 0 10px;font-size:13px;color:var(--muted);letter-spacing:.08em}
 .go{display:block;width:min(88vw,300px);margin:0 auto;padding:14px 0;border:0;border-radius:2px;background:var(--red);color:#fff;
 font:500 16px var(--sans);letter-spacing:.2em;cursor:pointer;touch-action:manipulation}
@@ -41,6 +41,7 @@ font:500 16px var(--sans);letter-spacing:.2em;cursor:pointer;touch-action:manipu
 .go:disabled,.hub:disabled{opacity:.45;cursor:default}
 .notes{margin:0 auto 38px;text-align:left;max-width:380px}
 .notes h2{font:600 14px var(--serif);letter-spacing:.2em;margin:0 0 10px;text-align:center}
+.notes a{color:var(--red);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .notes ol{margin:0;padding-left:1.5em;font-size:13px;line-height:1.9;color:var(--muted)}
 .modal{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(43,43,43,.55)}
 .modal[hidden]{display:none}
@@ -190,7 +191,7 @@ function drawWheel(){
       prev = c;
       const [x0, y0] = pt(R, i * seg), [x1, y1] = pt(R, (i + 1) * seg);
       el('path', {d:`M200 200L${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}Z`, fill:cols[c], stroke:'#D9D1BF', 'stroke-width':1}, svg);
-      const [ls, fs0] = fitLabel(p.name, base, 108), fs = Math.max(11, fs0), lh = fs * 1.2;
+      const [ls, fs0] = fitLabel(p.name, base, 124), fs = Math.max(11, fs0), lh = fs * 1.2;
       const g = el('g', {transform:`rotate(${(i + .5) * seg - 90} 200 200)`}, svg);
       ls.forEach((t, k) => {
         const y = 200 + (ls.length > 1 ? (k - .5) * lh : 0) + fs * .35;
@@ -273,6 +274,21 @@ $('mClose').addEventListener('click', closeModal);
 $('modal').addEventListener('click', e => { if(e.target === $('modal')) closeModal(); });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('modal').hidden) closeModal(); });
 
+/* 注意事項超連結：在試算表中寫 [顯示文字](網址)，只接受 http(s)、mailto、tel */
+function addRich(el, text){
+  const re = /\[([^\]]+)\]\(([^)\s]+)\)/g; let last = 0, m;
+  while((m = re.exec(text))){
+    if(m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
+    if(/^(https?:\/\/|mailto:|tel:)/i.test(m[2])){
+      const a = document.createElement('a');
+      a.href = m[2]; a.textContent = m[1]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      el.appendChild(a);
+    } else el.appendChild(document.createTextNode(m[0]));
+    last = re.lastIndex;
+  }
+  if(last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+}
+
 /* 圖片網址檢查：空白、範例網址或格式不對時，改用預設圖片 */
 const safe = (v, d) => { v = (v || '').trim(); return (!v || /example\.com/i.test(v) || !/^(https?:\/\/|data:image\/|[\w\-\/.]+$)/i.test(v)) ? d : v; };
 
@@ -299,7 +315,7 @@ async function load(){
     img.onerror = () => { img.onerror = null; img.src = DEFAULT_LOGO; };
     if(logo !== DEFAULT_LOGO) img.src = logo;
     const ol = $('notes'); ol.textContent = '';
-    notes.forEach(t => { const li = document.createElement('li'); li.textContent = t; ol.appendChild(li); });
+    notes.forEach(t => { const li = document.createElement('li'); addRich(li, t); ol.appendChild(li); });
     $('notesBox').hidden = !notes.length;
     drawWheel();
     if(prizes.length < 2 || !prizes.some(p => p.w > 0)){
