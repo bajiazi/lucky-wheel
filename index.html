@@ -104,7 +104,7 @@ const NO_WIN = /謝謝|銘謝|沒中|未中|再接再厲|下次/;   // 獎項名
 
 const $ = id => document.getElementById(id);
 const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
-const DUR = reduce ? 1200 : 5000;
+let DUR = reduce ? 1200 : 5000;   // 旋轉時間(毫秒)，可在試算表「設定」分頁用「旋轉秒數」覆蓋
 let prizes = [], slots = [], rot = 0, spinning = false, ready = false, lastFocus = null;
 
 /* 讀取與解析 CSV（支援引號、逗號、換行） */
@@ -220,7 +220,7 @@ function spin(){
   const n = slots.length, seg = 360 / n, jitter = (rnd() - .5) * seg * .7;
   const cur = ((rot % 360) + 360) % 360;
   const target = (((90 - (i + .5) * seg - jitter) % 360) + 360) % 360;   // 90 = 箭頭在右側（3 點鐘方向）
-  rot += 360 * (5 + Math.floor(rnd() * 2)) + (((target - cur) % 360) + 360) % 360;
+  rot += 360 * (Math.min(12, Math.max(2, Math.round(DUR / 1000))) + Math.floor(rnd() * 2)) + (((target - cur) % 360) + 360) % 360;
   const rotor = $('rotor');
   rotor.style.transitionDuration = DUR + 'ms';
   rotor.style.transform = `rotate(${rot}deg)`;
@@ -315,6 +315,8 @@ async function load(){
       if(!k) return; S[k] = v;
       if(/^注意事項/.test(k) && v) notes.push(v);
     });
+    const sec = parseFloat(S['旋轉秒數']);
+    DUR = reduce ? 1200 : (sec > 0 ? Math.min(20, Math.max(1, sec)) * 1000 : 5000);
     if(S['頁面標題']){ $('title').textContent = S['頁面標題']; document.title = S['頁面標題']; }
     const logo = safe(S['Logo網址'], DEFAULT_LOGO);
     const hub = $('face'), hubImg = $('hubImg');
